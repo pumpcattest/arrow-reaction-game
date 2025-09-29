@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arrow Reaction Test</title>
+<style>
+  body { font-family: sans-serif; text-align: center; margin: 20px; background: #111; color: #fff; }
+  #arrow { font-size: 50px; margin: 20px; }
+  #result, #highscore, #history { margin: 10px; }
+  .done { opacity: 0.3; }
+  button { padding: 10px 20px; font-size: 16px; cursor: pointer; margin-top: 10px; }
+</style>
+</head>
+<body>
+<h1>Arrow Reaction Test</h1>
+<p>Press the arrows shown as fast as possible!</p>
+<div id="arrow"></div>
+<div id="result"></div>
+<div id="highscore"></div>
+<div id="history"></div>
+<button onclick="startRound()">Start Round</button>
+
+<script>
+const arrows = ["⬆️","⬇️","⬅️","➡️"];
+const keyMap = {ArrowUp:"⬆️", ArrowDown:"⬇️", ArrowLeft:"⬅️", ArrowRight:"➡️"};
+let sequence=[], currentIndex=0, startTime=null, lastPressTime=null, pressTimes=[];
+let history = JSON.parse(localStorage.getItem("arrowHistory")) || [];
+let highScore = localStorage.getItem("arrowHighScore") ? parseInt(localStorage.getItem("arrowHighScore")) : null;
+
+updateDisplay();
+
+function generateStep() {
+  if(Math.random()<0.4){ 
+    let combo=[], length=2+Math.floor(Math.random()*3);
+    for(let i=0;i<length;i++) combo.push(arrows[Math.floor(Math.random()*arrows.length)]);
+    return combo;
+  } else return [arrows[Math.floor(Math.random()*arrows.length)]];
+}
+
+function generateSequence(){
+  let seq=[], length=15+Math.floor(Math.random()*3);
+  for(let i=0;i<length;i++) seq.push(generateStep());
+  return seq;
+}
+
+function renderSequence(){
+  const container=document.getElementById("arrow");
+  container.innerHTML="";
+  sequence.forEach((step, idx)=>{
+    const group=document.createElement("div");
+    step.forEach((arrow)=>{
+      const span=document.createElement("span");
+      span.textContent=arrow;
+      if(idx<currentIndex) span.classList.add("done");
+      group.appendChild(span);
+    });
+    container.appendChild(group);
+  });
+}
+
+function startRound(){
+  document.getElementById("result").textContent="";
+  sequence=generateSequence();
+  currentIndex=0;
+  pressTimes=[];
+  renderSequence();
+  startTime=performance.now();
+  lastPressTime=startTime;
+}
+
+function updateDisplay(){
+  document.getElementById("highscore").textContent = highScore ? `🏆 Best Time: ${highScore} ms` : "";
+  if(history.length>0){
+    const avg = Math.round(history.reduce((a,b)=>a+b)/history.length);
+    document.getElementById("history").textContent = `History: ${history.join(", ")}\nAverage: ${avg} ms`;
+  }
+}
+
+window.addEventListener("keydown", e=>{
+  if(!sequence.length) return;
+  const step = sequence[currentIndex];
+  if(!step) return;
+  if(keyMap[e.key]===step[0]){
+    const now=performance.now();
+    pressTimes.push(Math.round(now-lastPressTime));
+    lastPressTime=now;
+    step.shift();
+    if(step.length===0) currentIndex++;
+    renderSequence();
+    if(currentIndex===sequence.length){
+      const total = Math.round(now-startTime);
+      let resultText=`Total time for ${sequence.length} steps: ${total} ms\n\n`;
+      resultText += pressTimes.map((t,i)=>`Step ${i+1}: ${t} ms`).join("\n");
+      document.getElementById("result").textContent=resultText;
+      history.push(total);
+      localStorage.setItem("arrowHistory", JSON.stringify(history));
+      if(highScore===null || total<highScore){
+        highScore=total;
+        localStorage.setItem("arrowHighScore", highScore);
+      }
+      updateDisplay();
+      sequence=[];
+    }
+  }
+});
+</script>
+</body>
+</html>
